@@ -4,10 +4,10 @@ const cors = require('cors');
 const { ESLint } = require('eslint');
 
 const app = express();
-const PORT = 5003;
+const PORT = process.env.PORT || 5003;
 
-const OLLAMA_URL = 'http://localhost:11434/api/generate';
-const AI_MODEL = 'gemma3:1b';
+const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434/api/generate';
+const AI_MODEL = process.env.AI_MODEL || 'gemma3:1b';
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
