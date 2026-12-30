@@ -3,6 +3,7 @@
 backend/.env
 frontend/.env
 frontend/.env.*
+!frontend/.env.example
 node_modules/
 dist/
 build/

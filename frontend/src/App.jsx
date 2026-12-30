@@ -5,6 +5,25 @@ import { jsPDF } from 'jspdf';
 import Analytics from './Analytics';
 import './App.css';
 
+// Backend URL: uses VITE_API_URL when deployed, falls back to local backend
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5003'
+).replace(/\/+$/, '');
+
+// Turn an AI explanation into a clean list of change bullets
+const parseChangeList = (text) =>
+  String(text || '')
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .trim()
+    )
+    .filter(Boolean)
+    .filter((line) => !/^#*\s*(Refactored Code|Changes Made)\s*:?$/i.test(line));
+
 function App() {
     const [darkMode, setDarkMode] = useState(false);
   const [activeNav, setActiveNav] = useState('dashboard');
@@ -579,7 +598,7 @@ const [refactorCopied, setRefactorCopied] = useState(false);
     setMessage('AI is refactoring your code. Please wait...');
 
     try {
-      const response = await fetch('http://localhost:5003/api/refactor', {
+      const response = await fetch(`${API_BASE_URL}/api/refactor`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, language }),
@@ -677,7 +696,7 @@ const [refactorCopied, setRefactorCopied] = useState(false);
     setReviewResult(null);
 
     try {
-      const response = await fetch('http://localhost:5003/api/review', {
+      const response = await fetch(`${API_BASE_URL}/api/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, language }),
