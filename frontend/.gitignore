@@ -37,3 +37,23 @@ lerna-debug.log*
 
 # Operating system files
 Thumbs.db
+# Environment variables
+.env
+.env.*
+backend/.env
+frontend/.env
+frontend/.env.*
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+build/
+
+.env
+.env.*
+backend/.env
+frontend/.env
+frontend/.env.*
+node_modules/
