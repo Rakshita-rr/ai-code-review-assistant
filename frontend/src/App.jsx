@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { supabase, supabaseConfigError } from './supabaseClient';
 import { jsPDF } from 'jspdf';
 import Analytics from './Analytics';
 import './App.css';
@@ -54,7 +54,26 @@ const parseChangeList = (text) =>
     .filter((line) => !/^#*\s*(Refactored Code|Changes Made)\s*:?$/i.test(line));
 
 function App() {
-    const [darkMode, setDarkMode] = useState(false);
+  if (supabaseConfigError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-6 text-slate-800">
+        <div className="max-w-lg rounded-2xl border border-amber-200 bg-white p-7 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900">
+            Setup required
+          </h1>
+          <p className="mt-3 text-sm leading-7 text-slate-600">
+            {supabaseConfigError}
+          </p>
+          <p className="mt-3 text-xs text-slate-400">
+            Vite only reads variables starting with <code>VITE_</code> at build
+            time, so a redeploy is required after changing them.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const [darkMode, setDarkMode] = useState(false);
   const [activeNav, setActiveNav] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 

@@ -33,8 +33,22 @@
 
 ### Deployed frontend (e.g. Vercel)
 
-A deployed HTTPS site cannot call `http://localhost:5003`, and browser mixed-content rules also block `http://` backend URLs from an HTTPS page.
+A blank page on Vercel usually means the `VITE_` environment variables were not set. The build still succeeds, but the app throws at startup because `supabaseClient.js` needs them.
+
+Set these in **Vercel → Project Settings → Environment Variables** (for Production, Preview and Development), then **Redeploy**:
+
+| Variable | Value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Your Supabase project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable/anon key |
+| `VITE_API_URL` | Public HTTPS backend URL (see below) |
+
+Vite reads `VITE_*` variables at **build time** only — changing them without a redeploy has no effect.
+
+A deployed HTTPS site cannot call `http://localhost:5003`, and browser mixed-content rules also block `http://` backend URLs from an HTTPS page. So for the backend:
 
 1. Deploy the backend to a public HTTPS host (with Ollama configured via `OLLAMA_URL`, or an AI API).
-2. Set `VITE_API_URL` to that HTTPS backend URL in your Vercel project settings.
+2. Set `VITE_API_URL` to that HTTPS backend URL.
 3. Redeploy the frontend.
+
+> Keep the Vercel **Root Directory** unset (repository root) so the root `vercel.json` is used (`frontend` as the source, `frontend/dist` as the output).
