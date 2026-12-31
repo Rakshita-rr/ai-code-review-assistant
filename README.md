@@ -8,7 +8,7 @@
    npm install
    npm start
    ```
-   (or `npx nodemon server.js` for development)
+   (or `npm run dev` for development with auto-restart)
 
 2. Start the frontend:
    ```bash

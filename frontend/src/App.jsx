@@ -8,18 +8,26 @@ import './App.css';
 // Backend URL: uses VITE_API_URL when configured; otherwise uses the same host
 // as the page so opening the app from a phone on the same Wi-Fi works too.
 const getApiBaseUrl = () => {
-  const configured = import.meta.env.VITE_API_URL?.trim();
-
-  if (configured) {
-    return configured.replace(/\/+$/, '');
-  }
-
   const hostname = window.location.hostname;
   const isLocal =
     hostname === 'localhost' ||
     hostname === '127.0.0.1' ||
     hostname === '[::1]' ||
     hostname === '::1';
+
+  const configured = import.meta.env.VITE_API_URL?.trim();
+
+  if (configured) {
+    const cleanConfigured = configured.replace(/\/+$/, '');
+    const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|\[?::1\]?)(?::|\/|$)/i.test(
+      cleanConfigured
+    );
+
+    // A deployed or LAN-opened app cannot use a localhost backend URL.
+    if (isLocal || !pointsToLocalhost) {
+      return cleanConfigured;
+    }
+  }
 
   if (isLocal) {
     return 'http://localhost:5003';
@@ -667,7 +675,7 @@ const [refactorCopied, setRefactorCopied] = useState(false);
         /failed to fetch|networkerror|load failed/i.test(error?.message || '');
       setMessage(
         isNetworkError
-          ? `Cannot connect to the backend (${API_BASE_URL}). On mobile, "localhost" points to the phone itself. Run the backend on your laptop and set VITE_API_URL to your laptop's reachable URL (same Wi-Fi IP), then rebuild/restart the frontend.`
+          ? `Cannot connect to the backend (${API_BASE_URL}). On mobile, "localhost" points to the phone itself. Use your laptop's Wi-Fi IP (same network) or set VITE_API_URL to a publicly reachable HTTPS backend URL, then rebuild/restart the frontend.`
           : error.message || 'Unable to refactor code.'
       );
     } finally {
@@ -774,7 +782,7 @@ const [refactorCopied, setRefactorCopied] = useState(false);
         /failed to fetch|networkerror|load failed/i.test(error?.message || '');
       setMessage(
         isNetworkError
-          ? `Cannot connect to the backend (${API_BASE_URL}). On mobile, "localhost" points to the phone itself. Run the backend on your laptop and set VITE_API_URL to your laptop's reachable URL (same Wi-Fi IP), then rebuild/restart the frontend.`
+          ? `Cannot connect to the backend (${API_BASE_URL}). On mobile, "localhost" points to the phone itself. Use your laptop's Wi-Fi IP (same network) or set VITE_API_URL to a publicly reachable HTTPS backend URL, then rebuild/restart the frontend.`
           : error.message || 'Could not connect to the backend.'
       );
     } finally {
