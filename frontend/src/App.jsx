@@ -1,12 +1,17 @@
 
 import { useState, useEffect, useMemo } from 'react';
-import { supabase } from './supabaseClient';
+import { supabase, supabaseConfigError } from './supabaseClient';
 import { jsPDF } from 'jspdf';
 import Analytics from './Analytics';
 import './App.css';
 
 // Backend URL: uses VITE_API_URL when configured; otherwise uses the same host
 // as the page so opening the app from a phone on the same Wi-Fi works too.
+const isLanHost = (hostname) =>
+  /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|[a-z0-9-]+\.local$)/i.test(
+    hostname
+  );
+
 const getApiBaseUrl = () => {
   const hostname = window.location.hostname;
   const isLocal =
@@ -19,9 +24,10 @@ const getApiBaseUrl = () => {
 
   if (configured) {
     const cleanConfigured = configured.replace(/\/+$/, '');
-    const pointsToLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|\[?::1\]?)(?::|\/|$)/i.test(
-      cleanConfigured
-    );
+    const pointsToLocalhost =
+      /^https?:\/\/(localhost|127\.0\.0\.1|\[?::1\]?)(?::|\/|$)/i.test(
+        cleanConfigured
+      );
 
     // A deployed or LAN-opened app cannot use a localhost backend URL.
     if (isLocal || !pointsToLocalhost) {
@@ -33,11 +39,20 @@ const getApiBaseUrl = () => {
     return 'http://localhost:5003';
   }
 
-  const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-  return `${protocol}//${hostname.includes(':') ? `[${hostname}]` : hostname}:5003`;
+  // For LAN access (e.g. phone on same Wi-Fi), assume backend runs on same host.
+  if (isLanHost(hostname)) {
+    const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+    return `${protocol}//${hostname.includes(':') ? `[${hostname}]` : hostname}:5003`;
+  }
+
+  // Public deployed frontend (e.g. Vercel) needs an explicit backend URL.
+  return '';
 };
 
 const API_BASE_URL = getApiBaseUrl();
+const API_CONFIG_ERROR = API_BASE_URL
+  ? null
+  : 'Backend URL is not configured. Set VITE_API_URL to your deployed backend URL (HTTPS) in Vercel environment variables and redeploy.';
 
 // Turn an AI explanation into a clean list of change bullets
 const parseChangeList = (text) =>
@@ -54,7 +69,26 @@ const parseChangeList = (text) =>
     .filter((line) => !/^#*\s*(Refactored Code|Changes Made)\s*:?$/i.test(line));
 
 function App() {
-    const [darkMode, setDarkMode] = useState(false);
+  if (supabaseConfigError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 p-6 text-slate-800">
+        <div className="max-w-lg rounded-2xl border border-amber-200 bg-white p-7 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900">
+            Setup required
+          </h1>
+          <p className="mt-3 text-sm leading-7 text-slate-600">
+            {supabaseConfigError}
+          </p>
+          <p className="mt-3 text-xs text-slate-400">
+            Vite only reads variables starting with <code>VITE_</code> at build
+            time, so a redeploy is required after changing them.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const [darkMode, setDarkMode] = useState(false);
   const [activeNav, setActiveNav] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -621,6 +655,11 @@ const [refactorCopied, setRefactorCopied] = useState(false);
       return;
     }
 
+    if (!API_BASE_URL) {
+      setMessage(API_CONFIG_ERROR);
+      return;
+    }
+
     setRefactoring(true);
     setRefactorResult(null);
     setRefactorCopied(false);
@@ -727,6 +766,12 @@ const [refactorCopied, setRefactorCopied] = useState(false);
       return;
     }
 
+    if (!API_BASE_URL) {
+      setMessage(API_CONFIG_ERROR);
+      setReviewResult(null);
+      return;
+    }
+
     setLoading(true);
     setMessage('Analysing your code...');
     setReviewResult(null);
@@ -738,7 +783,16 @@ const [refactorCopied, setRefactorCopied] = useState(false);
         body: JSON.stringify({ code, language }),
       });
 
-      const result = await response.json();
+      const rawText = await response.text();
+      let result;
+
+      try {
+        result = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(
+          `Backend did not return valid JSON. Check that VITE_API_URL points to the backend (${API_BASE_URL}).`
+        );
+      }
 
       if (!response.ok) {
         throw new Error(result.message || 'Code analysis failed.');
