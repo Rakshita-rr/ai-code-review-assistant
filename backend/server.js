@@ -362,7 +362,9 @@ Put the complete refactored JavaScript code here.
     };
 }
 
-// Main code review API
+// NOTE: Public tunnels (e.g. Serveo free) return 502 if response headers take
+// longer than ~5s. Send the 200 headers immediately and stream the JSON body
+// once the analysis/AI call completes. This is safe for fetch() clients.
 app.post('/api/review', async (req, res) => {
     try {
         const { code, language } = req.body;
@@ -383,6 +385,10 @@ app.post('/api/review', async (req, res) => {
                 message: 'Currently, only JavaScript code review is supported.'
             });
         }
+
+        // Headers are flushed early so slow AI/tunnel responses don't time out.
+        res.status(200);
+        res.flushHeaders();
 
         // Original static analysis
         const originalResults = await eslint.lintText(code, {
@@ -430,7 +436,7 @@ app.post('/api/review', async (req, res) => {
             logicalRisks
         );
 
-        res.json({
+        res.end(JSON.stringify({
             success: true,
             message: fixesApplied
                 ? 'Code analysis completed. Automatic fixes were applied!'
@@ -447,10 +453,18 @@ app.post('/api/review', async (req, res) => {
             fixesApplied,
             originalIssues: originalSuggestions,
             aiReview
-        });
+        }));
 
     } catch (error) {
         console.error('Code review error:', error);
+
+        if (res.headersSent) {
+            return res.end(JSON.stringify({
+                success: false,
+                message: 'Code review failed.',
+                error: error.message
+            }));
+        }
 
         res.status(500).json({
             success: false,
@@ -489,9 +503,13 @@ app.post('/api/refactor', async (req, res) => {
             });
         }
 
+        // Headers are flushed early so slow AI/tunnel responses don't time out.
+        res.status(200);
+        res.flushHeaders();
+
         const result = await getAIRefactoring(code);
 
-        res.json({
+        res.end(JSON.stringify({
             success: true,
             message: 'AI code refactoring completed successfully!',
             originalCode: code,
@@ -499,10 +517,18 @@ app.post('/api/refactor', async (req, res) => {
             explanation: result.explanation,
             changes: result.changes,
             language: language || 'javascript'
-        });
+        }));
 
     } catch (error) {
         console.error('AI refactoring error:', error);
+
+        if (res.headersSent) {
+            return res.end(JSON.stringify({
+                success: false,
+                message: 'AI code refactoring failed.',
+                error: error.message
+            }));
+        }
 
         res.status(500).json({
             success: false,
