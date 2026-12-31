@@ -5,8 +5,9 @@ import { jsPDF } from 'jspdf';
 import Analytics from './Analytics';
 import './App.css';
 
-// Backend URL: uses VITE_API_URL when configured; otherwise uses the same host
-// as the page so opening the app from a phone on the same Wi-Fi works too.
+// Backend URL:
+// - Local / LAN development: talk to the local Express backend on port 5003.
+// - Deployed (Vercel): use the same-origin serverless API (/api/...).
 const getApiBaseUrl = () => {
   const hostname = window.location.hostname;
   const isLocal =
@@ -14,6 +15,14 @@ const getApiBaseUrl = () => {
     hostname === '127.0.0.1' ||
     hostname === '[::1]' ||
     hostname === '::1';
+  const isPrivateLan = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(
+    hostname
+  );
+
+  // Deployed site: use the built-in same-origin serverless functions.
+  if (!isLocal && !isPrivateLan) {
+    return '';
+  }
 
   const configured = import.meta.env.VITE_API_URL?.trim();
 
@@ -23,7 +32,7 @@ const getApiBaseUrl = () => {
       cleanConfigured
     );
 
-    // A deployed or LAN-opened app cannot use a localhost backend URL.
+    // A LAN-opened app cannot use a localhost backend URL.
     if (isLocal || !pointsToLocalhost) {
       return cleanConfigured;
     }
@@ -33,8 +42,7 @@ const getApiBaseUrl = () => {
     return 'http://localhost:5003';
   }
 
-  const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
-  return `${protocol}//${hostname.includes(':') ? `[${hostname}]` : hostname}:5003`;
+  return `http://${hostname}:5003`;
 };
 
 const API_BASE_URL = getApiBaseUrl();
