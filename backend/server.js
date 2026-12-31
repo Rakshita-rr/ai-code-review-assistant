@@ -216,6 +216,11 @@ Keep the review accurate, concise and beginner-friendly.
     } catch (error) {
         console.error('Ollama error:', error.message);
 
+        const isLocalDefault = OLLAMA_URL.includes('localhost') || OLLAMA_URL.includes('127.0.0.1');
+        if (isLocalDefault) {
+            return 'AI review is unavailable because the backend is configured to use local Ollama (localhost). Static analysis was completed successfully. Deploy/configure a public OLLAMA_URL for AI review.';
+        }
+
         return 'AI review is temporarily unavailable. Static analysis was completed successfully.';
     }
 }
@@ -517,8 +522,13 @@ app.get('/', (req, res) => {
     res.send('AI Code Review Assistant Backend is running!');
 });
 
-// Start backend
-app.listen(PORT, () => {
-    console.log(`Backend running at http://localhost:${PORT}`);
-    console.log(`AI model: ${AI_MODEL}`);
-});
+module.exports = app;
+
+// Start backend only when run directly (local dev). On Vercel the app is
+// imported by api/index.js and served as a serverless function.
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`Backend running at http://localhost:${PORT}`);
+        console.log(`AI model: ${AI_MODEL}`);
+    });
+}

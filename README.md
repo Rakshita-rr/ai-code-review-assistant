@@ -17,38 +17,50 @@
    npm run dev
    ```
 
-## Using it on a phone
+## Using it on a phone (same Wi-Fi, no deployment)
 
 `http://localhost:5003` on a phone points to the **phone**, not your laptop, so the browser shows `Failed to fetch`.
 
-### Same Wi-Fi (laptop backend)
+1. Find your laptop's LAN IP (Windows: `ipconfig` → Wi-Fi IPv4, e.g. `192.168.1.5`).
+2. Start backend: `cd backend && npm start` (keep Ollama running for AI review/refactor).
+3. Start frontend: `cd frontend && npm run dev`.
+4. On your phone (same Wi-Fi), open `http://<laptop-ip>:5173`.
+5. The frontend auto-detects the LAN host and calls `http://<laptop-ip>:5003`.
+6. Allow Node.js through Windows Firewall on private networks if needed.
 
-1. Find your laptop's LAN IP address (e.g. `192.168.1.5`).
-   - On Windows: `ipconfig` → **IPv4 Address** under Wi-Fi.
-2. Start the frontend with `npm run dev` (it now listens on your LAN).
-3. Open `http://<laptop-ip>:5173` on your phone.
-4. The frontend automatically points the API to `http://<laptop-ip>:5003`.
-   - Alternatively, set `VITE_API_URL=http://<laptop-ip>:5003` in `frontend/.env` and restart Vite.
-5. Keep both laptop processes running and make sure Windows Firewall allows Node.js on private networks.
+## Deploy both frontend and backend on Vercel
 
-### Deployed frontend (e.g. Vercel)
+Deploy as **two separate Vercel projects** from the same GitHub repo.
 
-A blank page on Vercel usually means the `VITE_` environment variables were not set. The build still succeeds, but the app throws at startup because `supabaseClient.js` needs them.
+### 1) Deploy backend (Vercel project #1)
 
-Set these in **Vercel → Project Settings → Environment Variables** (for Production, Preview and Development), then **Redeploy**:
+- Import the same repo in Vercel.
+- **Root Directory:** `backend`
+- Framework preset: Other (or leave default)
+- Environment variables (optional but needed for AI):
+  - `OLLAMA_URL` = public HTTPS URL of an Ollama/model API (Vercel cannot reach your laptop localhost)
+  - `AI_MODEL` = model name (optional, default `gemma3:1b`)
+- Deploy.
+- Open the backend URL; you should see: `AI Code Review Assistant Backend is running!`
+
+### 2) Deploy frontend (Vercel project #2)
+
+- Import the same repo in Vercel.
+- **Root Directory:** leave as repository root (so root `vercel.json` builds `frontend`).
+- Environment variables (set for Production/Preview/Development), then **Redeploy**:
 
 | Variable | Value |
 | --- | --- |
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable/anon key |
-| `VITE_API_URL` | Public HTTPS backend URL (see below) |
+| `VITE_API_URL` | Your **backend Vercel URL** (HTTPS), e.g. `https://your-backend.vercel.app` |
 
-Vite reads `VITE_*` variables at **build time** only — changing them without a redeploy has no effect.
+Vite reads `VITE_*` variables at **build time** only — redeploy after changes.
 
-A deployed HTTPS site cannot call `http://localhost:5003`, and browser mixed-content rules also block `http://` backend URLs from an HTTPS page. So for the backend:
+### Notes / common errors
 
-1. Deploy the backend to a public HTTPS host (with Ollama configured via `OLLAMA_URL`, or an AI API).
-2. Set `VITE_API_URL` to that HTTPS backend URL.
-3. Redeploy the frontend.
-
-> Keep the Vercel **Root Directory** unset (repository root) so the root `vercel.json` is used (`frontend` as the source, `frontend/dist` as the output).
+- **Blank page:** missing Supabase `VITE_*` vars or no redeploy after adding them.
+- **"Cannot connect to the backend":** `VITE_API_URL` missing/wrong, backend not deployed, or backend URL not reachable.
+- **AI review/refactor unavailable on Vercel:** backend is deployed but `OLLAMA_URL` still points to localhost / no public AI endpoint. Static ESLint review can still work.
+- **Tunnel URLs (tunnelmole/ngrok) change** when restarted — update `VITE_API_URL` and redeploy frontend.
+- Do not commit real `.env` secrets to Git.
