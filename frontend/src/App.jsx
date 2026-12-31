@@ -5,10 +5,31 @@ import { jsPDF } from 'jspdf';
 import Analytics from './Analytics';
 import './App.css';
 
-// Backend URL: uses VITE_API_URL when deployed, falls back to local backend
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5003'
-).replace(/\/+$/, '');
+// Backend URL: uses VITE_API_URL when configured; otherwise uses the same host
+// as the page so opening the app from a phone on the same Wi-Fi works too.
+const getApiBaseUrl = () => {
+  const configured = import.meta.env.VITE_API_URL?.trim();
+
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+
+  const hostname = window.location.hostname;
+  const isLocal =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '[::1]' ||
+    hostname === '::1';
+
+  if (isLocal) {
+    return 'http://localhost:5003';
+  }
+
+  const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+  return `${protocol}//${hostname.includes(':') ? `[${hostname}]` : hostname}:5003`;
+};
+
+const API_BASE_URL = getApiBaseUrl();
 
 // Turn an AI explanation into a clean list of change bullets
 const parseChangeList = (text) =>
@@ -611,7 +632,7 @@ const [refactorCopied, setRefactorCopied] = useState(false);
         result = rawText ? JSON.parse(rawText) : {};
       } catch {
         throw new Error(
-          'Unable to reach the AI refactoring service. Please make sure the backend is running.'
+          `Unable to reach the AI refactoring service at ${API_BASE_URL}. Make sure the backend is running and reachable from this device.`
         );
       }
 
@@ -641,7 +662,14 @@ const [refactorCopied, setRefactorCopied] = useState(false);
       setMessage('AI refactoring completed successfully!');
     } catch (error) {
       console.error('Refactoring error:', error);
-      setMessage(error.message || 'Unable to refactor code.');
+      const isNetworkError =
+        error instanceof TypeError ||
+        /failed to fetch|networkerror|load failed/i.test(error?.message || '');
+      setMessage(
+        isNetworkError
+          ? `Cannot connect to the backend (${API_BASE_URL}). On mobile, "localhost" points to the phone itself. Run the backend on your laptop and set VITE_API_URL to your laptop's reachable URL (same Wi-Fi IP), then rebuild/restart the frontend.`
+          : error.message || 'Unable to refactor code.'
+      );
     } finally {
       setRefactoring(false);
     }
@@ -741,7 +769,14 @@ const [refactorCopied, setRefactorCopied] = useState(false);
       );
     } catch (error) {
       console.error('Review error:', error);
-      setMessage(error.message || 'Could not connect to the backend.');
+      const isNetworkError =
+        error instanceof TypeError ||
+        /failed to fetch|networkerror|load failed/i.test(error?.message || '');
+      setMessage(
+        isNetworkError
+          ? `Cannot connect to the backend (${API_BASE_URL}). On mobile, "localhost" points to the phone itself. Run the backend on your laptop and set VITE_API_URL to your laptop's reachable URL (same Wi-Fi IP), then rebuild/restart the frontend.`
+          : error.message || 'Could not connect to the backend.'
+      );
     } finally {
       setLoading(false);
     }
